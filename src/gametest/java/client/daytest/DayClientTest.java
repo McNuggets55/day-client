@@ -66,6 +66,12 @@ public final class DayClientTest implements FabricClientGameTest {
         context.setScreen(() -> new PauseScreen(true));
         context.waitForScreen(DayPauseScreen.class);
         press(context, "Save and Quit");
+        for (int i = 0; i < 10; i++) {
+            context.waitTicks(20);
+            context.runOnClient(client -> System.out.println("DAYTEST screen="
+                    + (client.gui.screen() == null ? "none" : client.gui.screen().getClass().getName())
+                    + " level=" + (client.level != null) + " overlay=" + (client.gui.overlay() != null)));
+        }
         context.waitForScreen(DayTitleScreen.class);
         context.takeScreenshot("07-title-after-quit");
     }
