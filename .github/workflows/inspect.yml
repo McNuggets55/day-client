@@ -16,8 +16,10 @@ jobs:
       - name: javap
         run: |
           CP=$(find ~/.gradle .gradle -name '*.jar' 2>/dev/null | grep -Ev 'sources|javadoc' | tr '\n' ':')
-          for c in client.gui.screens.TitleScreen client.gui.screens.PauseScreen client.gui.screens.Screen client.gui.screens.options.OptionsScreen client.gui.screens.worldselection.SelectWorldScreen client.gui.screens.multiplayer.JoinMultiplayerScreen client.gui.screens.ConnectScreen client.Camera client.Minecraft client.gui.Gui client.gui.Hud client.gui.GuiGraphicsExtractor; do
-            echo "=== $c"; javap -p -cp "$CP" net.minecraft.$c | grep -Ei '\(|class ' | grep -Eiv 'lambda\$' | grep -Ei "class |public .*\.(<init>)?|TitleScreen\(|PauseScreen\(|Screen\(|fov|disconnect|stop\(|setScreen|showsPauseMenu|crosshair|fill|gradient|outline|text\(|centeredText|item\(|itemDecor|pose|nextStratum|render|extract|panorama|blur|Background|hurt" | head -60
-          done
-          for c in net.minecraft.client.player.LocalPlayer net.minecraft.world.entity.LivingEntity; do echo "=== $c"; javap -p -cp "$CP" $c | grep -Ei 'hurtTime|getHealth|getMaxHealth|getDeltaMovement|getAbsorption' ; done
-          for c in net.fabricmc.fabric.api.client.screen.v1.ScreenEvents net.fabricmc.fabric.api.event.player.AttackEntityCallback net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldBuilder; do echo "=== $c"; javap -cp "$CP" $c; done
+          set +e
+          echo "=== PauseScreen"; javap -p -c -cp "$CP" net.minecraft.client.gui.screens.PauseScreen | grep -E '^  [a-z].*\(|invoke' | grep -iE 'disconnect|quit|^  '
+          for c in client.player.LocalPlayer world.entity.LivingEntity world.entity.player.Player; do echo "=== $c"; javap -cp "$CP" net.minecraft.$c | grep -E 'hurtTime|getHealth\(|getAbsorptionAmount|getDeltaMovement|class '; done
+          echo "=== Entity"; javap -cp "$CP" net.minecraft.world.entity.Entity | grep -E 'getEyePosition|getBoundingBox|distanceTo|getDeltaMovement|getX\(|xo;| xo$|isShiftKeyDown'
+          echo "=== Options"; javap -cp "$CP" net.minecraft.client.Options | grep -E 'keyShift|toggleCrouch|keySprint|fov\('
+          for c in client.screen.v1.ScreenEvents event.player.AttackEntityCallback client.rendering.v1.hud.VanillaHudElements client.rendering.v1.hud.HudElementRegistry client.gametest.v1.FabricClientGameTest client.gametest.v1.context.ClientGameTestContext client.gametest.v1.context.TestSingleplayerContext client.gametest.v1.context.TestServerContext client.gametest.v1.context.TestClientLevelContext client.gametest.v1.context.TestClientWorldContext client.gametest.v1.world.TestWorldBuilder; do echo "=== $c"; javap -cp "$CP" net.fabricmc.fabric.api.$c; done
+          true
