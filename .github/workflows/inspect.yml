@@ -15,11 +15,9 @@ jobs:
       - run: gradle build -q
       - name: javap
         run: |
-          CP=$(find ~/.gradle .gradle -name '*.jar' 2>/dev/null | grep -Ev 'sources|javadoc' | tr '\n' ':')
           set +e
-          echo "=== PauseScreen"; javap -p -c -cp "$CP" net.minecraft.client.gui.screens.PauseScreen | grep -E '^  [a-z].*\(|invoke' | grep -iE 'disconnect|quit|^  '
-          for c in client.player.LocalPlayer world.entity.LivingEntity world.entity.player.Player; do echo "=== $c"; javap -cp "$CP" net.minecraft.$c | grep -E 'hurtTime|getHealth\(|getAbsorptionAmount|getDeltaMovement|class '; done
-          echo "=== Entity"; javap -cp "$CP" net.minecraft.world.entity.Entity | grep -E 'getEyePosition|getBoundingBox|distanceTo|getDeltaMovement|getX\(|xo;| xo$|isShiftKeyDown'
-          echo "=== Options"; javap -cp "$CP" net.minecraft.client.Options | grep -E 'keyShift|toggleCrouch|keySprint|fov\('
-          for c in client.screen.v1.ScreenEvents event.player.AttackEntityCallback client.rendering.v1.hud.VanillaHudElements client.rendering.v1.hud.HudElementRegistry client.gametest.v1.FabricClientGameTest client.gametest.v1.context.ClientGameTestContext client.gametest.v1.context.TestSingleplayerContext client.gametest.v1.context.TestServerContext client.gametest.v1.context.TestClientLevelContext client.gametest.v1.context.TestClientWorldContext client.gametest.v1.world.TestWorldBuilder; do echo "=== $c"; javap -cp "$CP" net.fabricmc.fabric.api.$c; done
+          CP=$(find ~/.gradle .gradle -name '*.jar' 2>/dev/null | grep -Ev 'sources|javadoc' | tr '\n' ':')
+          echo "=== TITLE"; javap -p -c -cp "$CP" net.minecraft.client.gui.screens.TitleScreen | grep -E '^  [a-z].*\(|Method net/minecraft/client/Minecraft\.|SafetyScreen|JoinMultiplayer|skipMultiplayer|getMultiplayerDisabled'
+          echo "=== HUDEL"; javap -cp "$CP" net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement
+          echo "=== LEVEL"; javap -cp "$CP" net.minecraft.client.multiplayer.ClientLevel | grep QUIT
           true
