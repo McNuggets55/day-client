@@ -43,16 +43,49 @@ public class CoreTest {
         b.load(f);
         check(b.enabled(Module.FPS), "damaged file");
 
-        // Default widgets must not overlap. Sizes are generous estimates in GUI pixels.
-        int[][] size = {{50,14},{70,14},{70,14},{130,14},{62,76},{48,72},{100,44},{70,44},{60,14},{90,14}};
+        a.setAccent(3);
+        a.setMenus(false);
+        a.save(f);
+        b.load(f);
+        check(b.accentIndex() == 3 && !b.menus(), "ui settings saved");
+        Files.writeString(f, "ui.accent=99\n");
+        b.load(f);
+        check(b.accentIndex() == Config.ACCENTS.length - 1 && b.menus(), "accent clamped");
+        Files.writeString(f, "ui.accent=abc\n");
+        b.load(f);
+        check(b.accentIndex() == 0, "bad accent");
+
+        ComboTracker combo = new ComboTracker();
+        check(combo.get(10_000) == 0, "no combo yet");
+        combo.hit(10_000); combo.hit(11_000);
+        check(combo.get(11_500) == 2, "two hits");
+        check(combo.get(14_000) == 0, "times out");
+        combo.hit(20_000);
+        check(combo.get(20_000) == 1, "restarts");
+        combo.hurt();
+        check(combo.get(20_001) == 0, "damage resets");
+
+        // Default widgets must not overlap, even with every one switched on. Sizes are generous GUI pixels.
+        java.util.Map<Module, int[]> size = new java.util.EnumMap<>(Module.class);
+        for (Module m : Module.values()) if (m.widget) size.put(m, new int[] {75, 14});
+        size.put(Module.COORDS, new int[] {130, 14});
+        size.put(Module.KEYSTROKES, new int[] {62, 76});
+        size.put(Module.ARMOR, new int[] {48, 72});
+        size.put(Module.RESOURCES, new int[] {75, 44});
+        size.put(Module.EFFECTS, new int[] {100, 44});
+        size.put(Module.SPRINT, new int[] {95, 14});
+        size.put(Module.SNEAK, new int[] {95, 14});
+        size.put(Module.ITEMS, new int[] {75, 54});
         int[][] screens = {{427,240},{480,270},{640,360},{960,540}};
         for (int[] s : screens) {
-            Module[] m = Module.values();
-            for (int i = 0; i < m.length; i++) for (int j = i + 1; j < m.length; j++) {
-                int ax = Layout.toPixel(m[i].defaultX, s[0], size[i][0]), ay = Layout.toPixel(m[i].defaultY, s[1], size[i][1]);
-                int bx = Layout.toPixel(m[j].defaultX, s[0], size[j][0]), by = Layout.toPixel(m[j].defaultY, s[1], size[j][1]);
-                boolean overlap = ax < bx + size[j][0] && bx < ax + size[i][0] && ay < by + size[j][1] && by < ay + size[i][1];
-                check(!overlap, m[i] + " overlaps " + m[j] + " at " + s[0] + "x" + s[1]);
+            for (var i : size.entrySet()) for (var j : size.entrySet()) {
+                if (i.getKey().ordinal() >= j.getKey().ordinal()) continue;
+                Module m = i.getKey(), n = j.getKey();
+                int ax = Layout.toPixel(m.defaultX, s[0], i.getValue()[0]), ay = Layout.toPixel(m.defaultY, s[1], i.getValue()[1]);
+                int bx = Layout.toPixel(n.defaultX, s[0], j.getValue()[0]), by = Layout.toPixel(n.defaultY, s[1], j.getValue()[1]);
+                boolean overlap = ax < bx + j.getValue()[0] && bx < ax + i.getValue()[0]
+                        && ay < by + j.getValue()[1] && by < ay + i.getValue()[1];
+                check(!overlap, m + " overlaps " + n + " at " + s[0] + "x" + s[1]);
             }
         }
         System.out.println("PASS " + checks + " checks");

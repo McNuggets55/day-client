@@ -3,6 +3,8 @@ package client.day;
 import client.day.core.Format;
 import client.day.core.Layout;
 import client.day.core.Module;
+import client.day.ui.ModMenuScreen;
+import client.day.ui.HudEditorScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,13 +17,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 
 /** Draws every HUD widget. In preview mode (the menu) empty widgets show a placeholder so they can be dragged. */
 public final class Hud {
     private static final int BG = 0x90101018;
-    private static final int ACCENT = 0xFFFFC857;
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final int WHITE = 0xFFFFFFFF;
 
     private Hud() {}
@@ -42,12 +47,43 @@ public final class Hud {
         countClicks(client, now);
         if (client.player == null || client.gui.hud.isHidden()
                 || client.gui.hud.getDebugOverlay().showDebugScreen()
-                || client.gui.screen() instanceof MenuScreen) {
+                || client.gui.screen() instanceof ModMenuScreen
+                || client.gui.screen() instanceof HudEditorScreen) {
             return;
         }
         for (Module m : Module.values()) {
-            if (DayClient.CONFIG.enabled(m)) draw(context, m, false);
+            if (m.widget && DayClient.CONFIG.enabled(m)) draw(context, m, false);
         }
+        if (DayClient.CONFIG.enabled(Module.LOW_HEALTH)) lowHealth(context, client, now);
+    }
+
+    /** Draws the custom crosshair. Returns false when the vanilla one should be drawn instead. */
+    static boolean crosshair(GuiGraphicsExtractor context) {
+        Minecraft client = Minecraft.getInstance();
+        if (!DayClient.CONFIG.enabled(Module.CROSSHAIR) || !client.options.getCameraType().isFirstPerson()
+                || client.player == null || client.player.isSpectator()
+                || client.gui.hud.getDebugOverlay().showDebugScreen()) {
+            return false;
+        }
+        int x = context.guiWidth() / 2;
+        int y = context.guiHeight() / 2;
+        int color = DayClient.CONFIG.accent();
+        context.fill(x - 5, y, x - 2, y + 1, color);
+        context.fill(x + 3, y, x + 6, y + 1, color);
+        context.fill(x, y - 5, x + 1, y - 2, color);
+        context.fill(x, y + 3, x + 1, y + 6, color);
+        context.fill(x, y, x + 1, y + 1, color);
+        return true;
+    }
+
+    private static void lowHealth(GuiGraphicsExtractor context, Minecraft client, long now) {
+        LocalPlayer player = client.player;
+        if (!player.isAlive() || player.isCreative() || player.isSpectator()
+                || player.getHealth() + player.getAbsorptionAmount() >= 8) {
+            return;
+        }
+        int color = (now / 400) % 2 == 0 ? 0xFFFF5555 : 0xFFFFAAAA;
+        context.centeredText(client.font, "LOW HEALTH", context.guiWidth() / 2, context.guiHeight() / 2 + 16, color);
     }
 
     /** Checked every frame: a click is the moment a button goes from up to down. */
@@ -76,6 +112,30 @@ public final class Hud {
             case COORDS -> text(context, module, List.of(player.getBlockX() + " " + player.getBlockY() + " "
                     + player.getBlockZ() + "  " + player.getDirection().getSerializedName()));
             case SPRINT -> text(context, module, List.of("Sprint: Toggled"));
+            case SNEAK -> text(context, module, List.of("Sneak: Toggled"));
+            case SPEED -> text(context, module, List.of(speed(player)));
+            case CLOCK -> text(context, module, List.of(LocalTime.now().format(CLOCK)));
+            case SESSION -> text(context, module, List.of("Session " + Format.ticks(
+                    (int) ((now - DayClient.STARTED) / 50))));
+            case REACH -> {
+                double reach = DayClient.reach();
+                if (reach < 0 && !preview) yield null;
+                yield text(context, module, List.of(reach < 0 ? "Reach"
+                        : String.format(Locale.ROOT, "Reach %.2f", reach)));
+            }
+            case COMBO -> {
+                int combo = DayClient.COMBO.get(now);
+                if (combo == 0 && !preview) yield null;
+                yield text(context, module, List.of("Combo " + combo));
+            }
+            case HELD -> held(context, module, player, preview);
+            case ITEMS -> text(context, module, List.of(
+                    "Pearls " + count(player, Items.ENDER_PEARL),
+                    "Fireballs " + count(player, Items.FIRE_CHARGE),
+                    "TNT " + count(player, Items.TNT),
+                    "Gapples " + count(player, Items.GOLDEN_APPLE),
+                    "Arrows " + count(player, Items.ARROW)));
+            case ZOOM, CROSSHAIR, LOW_HEALTH -> null;
             case BLOCKS -> text(context, module, List.of("Blocks " + countBlocks(player)));
             case RESOURCES -> text(context, module, List.of(
                     "Iron " + count(player, Items.IRON_INGOT),
@@ -86,6 +146,21 @@ public final class Hud {
             case KEYSTROKES -> keystrokes(context, module, client);
             case ARMOR -> armor(context, module, client, player, preview);
         };
+    }
+
+    private static String speed(LocalPlayer player) {
+        double x = player.getX() - player.xo;
+        double z = player.getZ() - player.zo;
+        return String.format(Locale.ROOT, "%.1f b/s", Math.sqrt(x * x + z * z) * 20);
+    }
+
+    private static Box held(GuiGraphicsExtractor context, Module module, LocalPlayer player, boolean preview) {
+        ItemStack stack = player.getItemBySlot(EquipmentSlot.MAINHAND);
+        if (stack.isEmpty()) return preview ? text(context, module, List.of("Held Item")) : null;
+        String value = stack.isDamageableItem()
+                ? "Uses " + (stack.getMaxDamage() - stack.getDamageValue())
+                : "Held x" + count(player, stack.getItem());
+        return text(context, module, List.of(value));
     }
 
     private static Box place(Module module, int width, int height) {
@@ -101,7 +176,7 @@ public final class Hud {
         for (String line : lines) width = Math.max(width, client.font.width(line));
         Box box = place(module, width + 10, lines.size() * 10 + 4);
         context.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), BG);
-        context.fill(box.x(), box.y(), box.x() + 2, box.y() + box.height(), ACCENT);
+        context.fill(box.x(), box.y(), box.x() + 2, box.y() + box.height(), DayClient.CONFIG.accent());
         for (int i = 0; i < lines.size(); i++) {
             context.text(client.font, lines.get(i), box.x() + 6, box.y() + 3 + i * 10, WHITE, true);
         }
@@ -138,7 +213,7 @@ public final class Hud {
     private static void key(GuiGraphicsExtractor context, KeyMapping binding, String label, int x, int y, int width) {
         Minecraft client = Minecraft.getInstance();
         boolean down = binding.isDown();
-        context.fill(x, y, x + width, y + 18, down ? 0xD0FFC857 : BG);
+        context.fill(x, y, x + width, y + 18, down ? (DayClient.CONFIG.accent() & 0x00FFFFFF) | 0xD0000000 : BG);
         int textX = x + (width - client.font.width(label)) / 2;
         context.text(client.font, label, textX, y + 5, down ? 0xFF101018 : WHITE, false);
     }

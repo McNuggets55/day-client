@@ -18,11 +18,26 @@ public final class Config {
 
     private final EnumMap<Module, State> states = new EnumMap<>(Module.class);
 
+    /** ARGB accent colors the player can pick from. */
+    public static final int[] ACCENTS = {0xFFFFC857, 0xFF55C7F5, 0xFF6EE7A0, 0xFFFF6B8B, 0xFFB794F6};
+
+    private int accent;
+    private boolean menus;
+
     public Config() {
         reset();
     }
 
+    public int accent() { return ACCENTS[accent]; }
+    public int accentIndex() { return accent; }
+    public void setAccent(int index) { accent = Math.max(0, Math.min(ACCENTS.length - 1, index)); }
+    /** Whether Day Client replaces the title and pause menus. */
+    public boolean menus() { return menus; }
+    public void setMenus(boolean on) { menus = on; }
+
     public void reset() {
+        accent = 0;
+        menus = true;
         for (Module m : Module.values()) {
             State s = new State();
             s.enabled = m.defaultEnabled;
@@ -52,6 +67,8 @@ public final class Config {
         } catch (IOException | IllegalArgumentException e) {
             return;
         }
+        setAccent((int) Math.round(integer(p.getProperty("ui.accent"), 0)));
+        menus = !"false".equals(p.getProperty("ui.menus"));
         for (Module m : Module.values()) {
             State s = states.get(m);
             String on = p.getProperty(m.name() + ".enabled");
@@ -68,9 +85,20 @@ public final class Config {
             p.setProperty(m.name() + ".x", Double.toString(x(m)));
             p.setProperty(m.name() + ".y", Double.toString(y(m)));
         }
+        p.setProperty("ui.accent", Integer.toString(accent));
+        p.setProperty("ui.menus", Boolean.toString(menus));
         if (file.getParent() != null) Files.createDirectories(file.getParent());
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             p.store(w, "Day Client");
+        }
+    }
+
+    private static int integer(String text, int fallback) {
+        if (text == null) return fallback;
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return fallback;
         }
     }
 

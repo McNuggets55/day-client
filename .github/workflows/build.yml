@@ -13,6 +13,14 @@ jobs:
         with:
           gradle-version: '9.5.1'
       - run: gradle build --stacktrace
+      - name: Run the game and photograph the menus
+        run: xvfb-run -a gradle runClientGameTest --stacktrace
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/run/clientGameTest/screenshots/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: day-client-jar
