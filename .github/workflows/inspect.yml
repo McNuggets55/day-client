@@ -1,0 +1,23 @@
+name: Inspect
+on:
+  push:
+    branches: [v0.2]
+    paths: ['.github/workflows/inspect.yml']
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.5.1' }
+      - run: gradle build -q
+      - name: javap
+        run: |
+          CP=$(find ~/.gradle .gradle -name '*.jar' 2>/dev/null | grep -Ev 'sources|javadoc' | tr '\n' ':')
+          for c in client.gui.screens.TitleScreen client.gui.screens.PauseScreen client.gui.screens.Screen client.gui.screens.options.OptionsScreen client.gui.screens.worldselection.SelectWorldScreen client.gui.screens.multiplayer.JoinMultiplayerScreen client.gui.screens.ConnectScreen client.Camera client.Minecraft client.gui.Gui client.gui.Hud client.gui.GuiGraphicsExtractor; do
+            echo "=== $c"; javap -p -cp "$CP" net.minecraft.$c | grep -Ei '\(|class ' | grep -Eiv 'lambda\$' | grep -Ei "class |public .*\.(<init>)?|TitleScreen\(|PauseScreen\(|Screen\(|fov|disconnect|stop\(|setScreen|showsPauseMenu|crosshair|fill|gradient|outline|text\(|centeredText|item\(|itemDecor|pose|nextStratum|render|extract|panorama|blur|Background|hurt" | head -60
+          done
+          for c in net.minecraft.client.player.LocalPlayer net.minecraft.world.entity.LivingEntity; do echo "=== $c"; javap -p -cp "$CP" $c | grep -Ei 'hurtTime|getHealth|getMaxHealth|getDeltaMovement|getAbsorption' ; done
+          for c in net.fabricmc.fabric.api.client.screen.v1.ScreenEvents net.fabricmc.fabric.api.event.player.AttackEntityCallback net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldBuilder; do echo "=== $c"; javap -cp "$CP" $c; done
